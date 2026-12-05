@@ -3,7 +3,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from aiogram import Bot, Dispatcher
 from config import TOKEN
 from database import init_db
-from handlers import router, obuna_tekshiruvchi
+from handlers import router, obuna_tekshiruvchi, eslatma_yuboruvchi
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
