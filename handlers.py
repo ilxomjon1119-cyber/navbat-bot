@@ -336,3 +336,35 @@ async def obuna_tekshiruvchi(bot: Bot):
         except Exception as e:
             print(f"Obuna xatosi: {e}")
         await asyncio.sleep(3600)
+# ---- USTA MIJOZ NAVBATINI QABUL QILADI / RAD ETADI ----
+@router.callback_query(F.data.startswith("accept_"))
+async def accept_book(c: CallbackQuery, bot: Bot):
+    if c.data.startswith("admin_"):
+        return
+    try:
+        bid = int(c.data.split("_", 1)[1])
+    except:
+        return
+    b = get_booking(bid)
+    if not b:
+        await c.answer("Bu navbat topilmadi."); return
+    set_booking_status(bid, "active")
+    await c.message.edit_text(f"✅ Navbatni qabul qildingiz!\n\n👤 {b['user_name']}\n📅 {b['date']} 🕐 {b['time']}")
+    await bot.send_message(b["user_id"], f"✅ Usta navbatingizni tasdiqladi!\n\n📅 {b['date']} 🕐 {b['time']}\nVaqtida keling 🙂")
+    await c.answer()
+
+@router.callback_query(F.data.startswith("reject_"))
+async def reject_book(c: CallbackQuery, bot: Bot):
+    if c.data.startswith("admin_"):
+        return
+    try:
+        bid = int(c.data.split("_", 1)[1])
+    except:
+        return
+    b = get_booking(bid)
+    if not b:
+        await c.answer("Bu navbat topilmadi."); return
+    set_booking_status(bid, "rejected")
+    await c.message.edit_text(f"❌ Navbatni rad etdingiz.\n\n👤 {b['user_name']}\n📅 {b['date']} 🕐 {b['time']}")
+    await bot.send_message(b["user_id"], f"😔 Afsus, usta navbatingizni rad etdi.\n\n📅 {b['date']} 🕐 {b['time']}\nBoshqa vaqt yoki boshqa ustani tanlang.")
+    await c.answer()
