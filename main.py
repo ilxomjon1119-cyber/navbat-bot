@@ -434,7 +434,7 @@ async def rate_master(c: CallbackQuery):
 async def menu_partner(c: CallbackQuery):
     uid=c.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None)
     if hamkor:
-        await c.message.edit_text(f"🤝 Hamkor menyusi\n\n👤 {hamkor['name']} — №{hamkor['code']}\n🕐 Ish vaqti: {hamkor['work_start']} - {hamkor['work_end']}\n💰 Narx: {hamkor['price']}\n⭐ Reyting: {hamkor.get('rating',5.0}", reply_markup=partner_kb()); await c.answer(); return
+        await c.message.edit_text(f"🤝 Hamkor menyusi\n\n👤 {hamkor['name']} — №{hamkor['code']}\n🕐 Ish vaqti: {hamkor['work_start']} - {hamkor['work_end']}\n💰 Narx: {hamkor['price']}\n⭐ Reyting: {hamkor.get('rating',5.0)}", reply_markup=partner_kb()); await c.answer(); return
     await c.message.edit_text("🤝 Biz bilan hamkor bo'ling!\n\nBot orqali mijozlar topasiz:\n✅ Navbatlar avtomatik keladi\n✅ Eslatmalar o'zi yuboriladi\n✅ Mijozlar sizni hudud bo'yicha topadi\n\nHamkor bo'lish uchun ro'yxatdan o'ting:", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📋 Hamkor bo'lish", callback_data="partner_apply")],
         [InlineKeyboardButton(text="📜 Shartlar", callback_data="partner_terms")],
