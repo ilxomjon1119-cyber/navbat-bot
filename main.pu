@@ -429,3 +429,212 @@ async def rate_master(c: CallbackQuery):
     b=next((x for x in bookings if x["id"]==bid), None); usta=next((p for p in PARTNERS if p["code"]==b["master_code"]), None)
     eski=float(usta.get("rating",5.0)); usta["rating"]=round((eski+stars)/2,1); b["rating"]=stars
     await c.message.edit_text(f"✅ Rahmat! Siz {stars} ⭐ baho berdingiz.\nUstaning yangi reytingi: {usta['rating']} ⭐"); await c.answer()
+# ========== HAMKOR RO'YXATI (7 qadam) ==========
+@router.callback_query(F.data=="menu_partner")
+async def menu_partner(c: CallbackQuery):
+    uid=c.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None)
+    if hamkor:
+        await c.message.edit_text(f"🤝 Hamkor menyusi\n\n👤 {hamkor['name']} — №{hamkor['code']}\n🕐 Ish vaqti: {hamkor['work_start']} - {hamkor['work_end']}\n💰 Narx: {hamkor['price']}\n⭐ Reyting: {hamkor.get('rating',5.0}", reply_markup=partner_kb()); await c.answer(); return
+    await c.message.edit_text("🤝 Biz bilan hamkor bo'ling!\n\nBot orqali mijozlar topasiz:\n✅ Navbatlar avtomatik keladi\n✅ Eslatmalar o'zi yuboriladi\n✅ Mijozlar sizni hudud bo'yicha topadi\n\nHamkor bo'lish uchun ro'yxatdan o'ting:", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📋 Hamkor bo'lish", callback_data="partner_apply")],
+        [InlineKeyboardButton(text="📜 Shartlar", callback_data="partner_terms")],
+        [InlineKeyboardButton(text="⬅️ Orqaga", callback_data="back_main")],
+    ])); await c.answer()
+@router.callback_query(F.data=="partner_terms")
+async def partner_terms(c: CallbackQuery):
+    await c.message.edit_text("📜 Hamkorlik shartlari:\n\n1. Ish vaqtingizni o'zingiz belgilaysiz\n2. Har bir navbat 45 daqiqa\n3. Mijoz so'rovini o'zingiz tasdiqlaysiz / rad etasiz\n4. Mijoz kech qolsa, kutish yoki bekor qilishni hal qilasiz\n\nRozimisiz?", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Roziman, ro'yxatdan o'tish", callback_data="partner_apply")],
+        [InlineKeyboardButton(text="⬅️ Orqaga", callback_data="menu_partner")],
+    ])); await c.answer()
+@router.callback_query(F.data=="partner_apply")
+async def partner_apply(c: CallbackQuery, state: FSMContext):
+    await c.message.edit_text("🤝 Hamkor sifatida ro'yxatdan o'tish\n\n1/7 - qadam\n\nIsm familiyangizni yozing:\nMasalan: Aziz Karimov")
+    await state.set_state(PartnerReg.name); await c.answer()
+@router.message(PartnerReg.name)
+async def p_name(m: Message, state: FSMContext):
+    await state.update_data(name=m.text)
+    await m.answer("2/7 - qadam\n\n📞 Telefon raqamingizni yuboring:", reply_markup=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="📞 Kontaktni yuborish", request_contact=True)]], resize_keyboard=True, one_time_keyboard=True))
+    await state.set_state(PartnerReg.phone)
+@router.message(PartnerReg.phone)
+async def p_phone(m: Message, state: FSMContext):
+    phone=m.contact.phone_number if m.contact else m.text
+    await state.update_data(phone=phone)
+    await m.answer("3/7 - qadam\n\nKasbingizni tanlang:", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💈 Sartarosh", callback_data="p_cat_sartarosh")],
+        [InlineKeyboardButton(text="💅 Go'zallik saloni", callback_data="p_cat_gozallik")],
+        [InlineKeyboardButton(text="🦷 Stomatolog", callback_data="p_cat_stomatolog")],
+        [InlineKeyboardButton(text="🚗 Avtoservis", callback_data="p_cat_avtoservis")],
+        [InlineKeyboardButton(text="👨‍⚕️ Shifokor", callback_data="p_cat_shifokor")],
+        [InlineKeyboardButton(text="📚 O'quv markazi", callback_data="p_cat_oquv")],
+    ]))
+    await state.set_state(PartnerReg.category)
+@router.callback_query(F.data.startswith("p_cat_"))
+async def p_cat(c: CallbackQuery, state: FSMContext):
+    cat=c.data.split("_",2)[2]; await state.update_data(category=cat)
+    await c.message.edit_text("4/7 - qadam\n\n📍 Ish joyingizning lokatsiyasini yuboring!\n\n⚠️ Diqqat: Uy lokatsiyasi emas, do'kon / salon lokatsiyasi bo'lishi kerak.\nMijozlar aynan shu yerga keladi.")
+    await c.message.answer("Lokatsiyani yuboring 👇", reply_markup=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="📍 Ish joyi lokatsiyasi", request_location=True)]], resize_keyboard=True, one_time_keyboard=True))
+    await state.set_state(PartnerReg.location); await c.answer()
+@router.message(PartnerReg.location)
+async def p_location(m: Message, state: FSMContext):
+    await state.update_data(lat=m.location.latitude, lon=m.location.longitude)
+    await m.answer("5/7 - qadam - Ish vaqti\n\nErkin grafik — o'zingiz tanlaysiz.\n\nQachon boshlaysiz? Soat bilan yozing.\nMasalan: 09:00", reply_markup=ReplyKeyboardRemove())
+    await state.set_state(PartnerReg.work_start)
+@router.message(PartnerReg.work_start)
+async def p_start(m: Message, state: FSMContext):
+    data=await state.get_data()
+    if data.get("edit_mode")=="time":
+        uid=m.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None)
+        hamkor["work_start"]=m.text
+        await m.answer(f"✅ Ish boshlanishi o'zgartirildi: {m.text}\nEndi tugash vaqtini yozing:"); await state.set_state(PartnerReg.work_end); return
+    await state.update_data(work_start=m.text)
+    await m.answer("Qachon tugatasiz?\nMasalan: 23:00"); await state.set_state(PartnerReg.work_end)
+@router.message(PartnerReg.work_end)
+async def p_end(m: Message, state: FSMContext):
+    data=await state.get_data()
+    if data.get("edit_mode")=="time":
+        uid=m.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None)
+        hamkor["work_end"]=m.text
+        await m.answer(f"✅ Ish vaqti o'zgartirildi: {hamkor['work_start']} - {hamkor['work_end']}"); await state.clear(); return
+    await state.update_data(work_end=m.text)
+    await m.answer("6/7 - qadam\n\n💰 Xizmatingiz narxini yozing:\nMasalan: 50.000 so'm\nYoki: 50.000 - 100.000 so'm")
+    await state.set_state(PartnerReg.price)
+@router.message(PartnerReg.price)
+async def p_price(m: Message, state: FSMContext):
+    data=await state.get_data()
+    if data.get("edit_mode")=="price":
+        uid=m.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None)
+        hamkor["price"]=m.text
+        await m.answer(f"✅ Narx o'zgartirildi: {m.text}"); await state.clear(); return
+    await state.update_data(price=m.text)
+    await m.answer("7/7 - qadam - Rasmlar\n\n🏪 Avval do'koningiz / salonningiz rasmini yuboring (1 ta):")
+    await state.set_state(PartnerReg.shop_photo)
+@router.message(PartnerReg.shop_photo)
+async def p_shop_photo(m: Message, state: FSMContext):
+    if not m.photo: await m.answer("Iltimos, rasm yuboring 📷"); return
+    await state.update_data(shop_photo=m.photo[-1].file_id)
+    await m.answer("✅ Do'kon rasmi qabul qilindi!\n\nEndi qilgan ishlaringizdan bir nechta rasm yuboring (3-4 ta).\n\nHamma rasmini yuborib bo'lgach, /tugat deb yozing.")
+    await state.set_state(PartnerReg.work_photos); await state.update_data(work_photos=[])
+@router.message(PartnerReg.work_photos)
+async def p_work_photos(m: Message, state: FSMContext):
+    data=await state.get_data(); photos=data.get("work_photos",[])
+    if m.text=="/tugat":
+        code=f"{len(PARTNERS)+1:03d}"
+        PARTNERS.append({"code":code,"name":data["name"],"cat":data["category"],"lat":data["lat"],"lon":data["lon"],"region":"Aniqlanadi","price":data["price"],"work_start":data["work_start"],"work_end":data["work_end"],"slot_minutes":45,"phone":data["phone"],"user_id":m.from_user.id,"shop_photo":data["shop_photo"],"work_photos":photos,"rating":5.0,"dayoff":[],"lunch":None})
+        await m.answer(f"🎉 Tabriklaymiz! Siz hamkor bo'ldingiz!\n\n👤 {data['name']}\n🔢 Shaxsiy raqamingiz: №{code}\n💈 Kasb: {data['category']}\n🕐 Ish vaqti: {data['work_start']} - {data['work_end']}\n💰 Narx: {data['price']}\n\nMijozlaringizga ayting:\n\"Botga kirib {code} ni yozsang men chiqaman\"", reply_markup=ReplyKeyboardRemove())
+        await state.clear(); return
+    if m.photo:
+        photos.append(m.photo[-1].file_id); await state.update_data(work_photos=photos)
+        await m.answer(f"✅ {len(photos)} ta rasm qabul qilindi. Yana yuboring yoki /tugat deb yozing.")
+    else: await m.answer("Rasm yuboring yoki /tugat deb yozing.")
+
+# Hamkor menyusi
+@router.callback_query(F.data=="p_my_books")
+async def p_my_books(c: CallbackQuery):
+    uid=c.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None)
+    mine=[b for b in bookings if b["master_code"]==hamkor["code"] and b["status"]!="cancelled"]
+    if not mine: await c.message.edit_text("📋 Hozircha navbatlaringiz yo'q.", reply_markup=partner_kb()); await c.answer(); return
+    txt="📋 Sizning navbatlaringiz:\n\n"; btns=[]
+    for b in mine:
+        holat={"pending":"⏳ Kutilmoqda","active":"✅ Tasdiqlangan","arrived":"📍 Keldi","in_progress":"🔧 Ish ketmoqda","finished":"✅ Tugagan"}.get(b["status"],b["status"])
+        txt+=f"#{b['id']} 👤 {b['user_name']} - {b['date']} {b['time']} - {holat}\n"
+        if b["status"]=="pending": btns.append([InlineKeyboardButton(text=f"#{b['id']} ✅ Qabul", callback_data=f"accept_{b['id']}"), InlineKeyboardButton(text="❌ Rad", callback_data=f"reject_{b['id']}")])
+        if b["status"]=="arrived": btns.append([InlineKeyboardButton(text=f"#{b['id']} ✅ Qabul qilish", callback_data=f"accept_arrived_{b['id']}")])
+        if b["status"]=="in_progress": btns.append([InlineKeyboardButton(text=f"#{b['id']} ✅ Ish tugadi", callback_data=f"finish_{b['id']}")])
+    btns.append([InlineKeyboardButton(text="⬅️ Orqaga", callback_data="menu_partner")])
+    await c.message.edit_text(txt, reply_markup=InlineKeyboardMarkup(inline_keyboard=btns)); await c.answer()
+@router.callback_query(F.data=="p_change_time")
+async def p_change_time(c: CallbackQuery, state: FSMContext):
+    await c.message.edit_text("🕐 Ish vaqtini o'zgartirish\n\nYangi boshlanish vaqtini yozing.\nMasalan: 10:00")
+    await state.set_state(PartnerReg.work_start); await state.update_data(edit_mode="time"); await c.answer()
+@router.callback_query(F.data=="p_change_price")
+async def p_change_price(c: CallbackQuery, state: FSMContext):
+    await c.message.edit_text("💰 Yangi narxni yozing:\nMasalan: 60.000 so'm")
+    await state.set_state(PartnerReg.price); await state.update_data(edit_mode="price"); await c.answer()
+@router.callback_query(F.data=="p_my_photos")
+async def p_my_photos(c: CallbackQuery, bot: Bot):
+    uid=c.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None)
+    await c.message.edit_text("📷 Sizning rasmlaringiz:")
+    if hamkor.get("shop_photo"): await bot.send_photo(uid, hamkor["shop_photo"], caption="🏪 Do'koningiz rasmi")
+    for i,ph in enumerate(hamkor.get("work_photos",[]),1): await bot.send_photo(uid, ph, caption=f"💈 Ish {i}")
+    await c.message.answer("Yangi rasm qo'shmoqchimisiz?", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="➕ Rasm qo'shish", callback_data="p_add_photo")],
+        [InlineKeyboardButton(text="⬅️ Orqaga", callback_data="menu_partner")],
+    ])); await c.answer()
+@router.callback_query(F.data=="p_add_photo")
+async def p_add_photo(c: CallbackQuery, state: FSMContext):
+    await c.message.edit_text("📷 Yangi ish rasmini yuboring:"); await state.set_state(PartnerReg.work_photos); await c.answer()
+# Dam olish + Tushlik
+@router.callback_query(F.data=="p_dayoff")
+async def p_dayoff(c: CallbackQuery):
+    uid=c.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None); dam=hamkor.get("dayoff",[])
+    btns=[]
+    for nr,nomi in HAFTA_KUNLARI.items():
+        belgi="✅" if nr in dam else "⬜"
+        btns.append([InlineKeyboardButton(text=f"{belgi} {nomi}", callback_data=f"dayoff_{nr}")])
+    btns.append([InlineKeyboardButton(text="✅ Saqlash", callback_data="menu_partner")])
+    hozirgi=", ".join([HAFTA_KUNLARI[d] for d in dam]) if dam else "Dam olish kuni yo'q"
+    await c.message.edit_text(f"🛌 Dam olish kuni\n\nHozirgi: {hozirgi}\n\nDam oladigan kunlaringizni tanlang:", reply_markup=InlineKeyboardMarkup(inline_keyboard=btns)); await c.answer()
+@router.callback_query(F.data.startswith("dayoff_"))
+async def dayoff_toggle(c: CallbackQuery):
+    kun=int(c.data.split("_",1)[1]); uid=c.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None); dam=hamkor.get("dayoff",[])
+    if kun in dam: dam.remove(kun)
+    else: dam.append(kun)
+    hamkor["dayoff"]=dam; await p_dayoff(c)
+@router.callback_query(F.data=="p_lunch")
+async def p_lunch(c: CallbackQuery, state: FSMContext):
+    uid=c.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None); hozirgi=hamkor.get("lunch")
+    txt=f"{hozirgi[0]} - {hozirgi[1]}" if hozirgi else "Belgilanmagan"
+    await c.message.edit_text(f"🍽️ Tushlik vaqti\n\nHozirgi: {txt}\n\nTushlik qachon boshlanadi? Masalan: 13:00\n\nTushlik qilmasangiz, 'yo'q' deb yozing.")
+    await state.set_state(PartnerSettings.lunch_start); await c.answer()
+@router.message(PartnerSettings.lunch_start)
+async def lunch_start(m: Message, state: FSMContext):
+    if m.text.lower()=="yo'q":
+        uid=m.from_user.id; hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None); hamkor["lunch"]=None
+        await m.answer("✅ Tushlik vaqti o'chirildi.", reply_markup=ReplyKeyboardRemove()); await state.clear(); return
+    await state.update_data(lunch_start=m.text); await m.answer("Tushlik qachon tugaydi?\nMasalan: 14:00"); await state.set_state(PartnerSettings.lunch_end)
+@router.message(PartnerSettings.lunch_end)
+async def lunch_end(m: Message, state: FSMContext):
+    uid=m.from_user.id; data=await state.get_data(); hamkor=next((p for p in PARTNERS if p.get("user_id")==uid), None)
+    hamkor["lunch"]=(data["lunch_start"], m.text)
+    await m.answer(f"✅ Tushlik vaqti saqlandi: {data['lunch_start']} - {m.text}\nBu vaqt oralig'ida mijozlar yozila olmaydi.", reply_markup=ReplyKeyboardRemove()); await state.clear()
+
+# ========== ESLATMALAR ==========
+async def eslatma_yuboruvchi(bot: Bot):
+    while True:
+        try:
+            now=datetime.datetime.now()
+            for b in bookings:
+                if b["status"]!="active": continue
+                navbat_vaqti=datetime.datetime.strptime(f"{b['date']} {b['time']}", "%Y-%m-%d %H:%M")
+                farq=(navbat_vaqti-now).total_seconds()/60
+                usta=next((p for p in PARTNERS if p["code"]==b["master_code"]), None)
+                if not usta: continue
+                bid=b["id"]
+                if bid not in sent_reminders: sent_reminders[bid]=[]
+                if 59<=farq<=60 and "60" not in sent_reminders[bid]:
+                    await bot.send_message(b["user_id"], f"⏰ Eslatma!\n\n1 soatdan keyin navbatingiz bor.\n👨‍💼 {usta['name']} (№{usta['code']})\n📅 {b['date']} 🕐 {b['time']} - 45 daqiqa\nTayyorlanib chiqing 🙂")
+                    sent_reminders[bid].append("60")
+                if 29<=farq<=30 and "30" not in sent_reminders[bid]:
+                    await bot.send_message(b["user_id"], f"⏰ Eslatma!\n\n30 daqiqadan keyin navbatingiz!\n👨‍💼 {usta['name']}\n📅 {b['date']} 🕐 {b['time']}\n\nYo'lga chiqdizmi? Tanlang 👇", reply_markup=eslatma_tugmalari(bid))
+                    sent_reminders[bid].append("30")
+                if 9<=farq<=10 and "10" not in sent_reminders[bid]:
+                    await bot.send_message(b["user_id"], f"⏰ Eslatma!\n\n10 daqiqadan keyin navbatingiz!\n👨‍💼 {usta['name']}\n📅 {b['date']} 🕐 {b['time']}\n\nTanlang 👇", reply_markup=eslatma_tugmalari(bid))
+                    if usta.get("user_id"):
+                        await bot.send_message(usta["user_id"], f"🔔 10 daqiqadan keyin mijozingiz keladi!\n\n👤 {b['user_name']}\n📅 {b['date']} 🕐 {b['time']}")
+                    sent_reminders[bid].append("10")
+        except Exception as e: print(f"Eslatma xatosi: {e}")
+        await asyncio.sleep(60)
+
+@router.message(Command("admin"))
+async def admin(m: Message):
+    if not bookings: await m.answer("Hozircha navbatlar yo'q."); return
+    txt="📋 Barcha navbatlar:\n\n"
+    for b in bookings: txt+=f"#{b['id']} {b['master_code']} | {b['date']} {b['time']} | {b['user_name']} | {b['phone']} | {b['status']}\n"
+    await m.answer(txt)
+
+async def main():
+    bot=Bot(token=TOKEN); dp=Dispatcher(); dp.include_router(router)
+    asyncio.create_task(eslatma_yuboruvchi(bot))
+    await dp.start_polling(bot)
+if __name__=="__main__":
+    asyncio.run(main())
