@@ -1,0 +1,8 @@
+import os
+
+TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+ADMIN_CHAT_ID = int(os.getenv("ADMIN_CHAT_ID", "0") or 0)
+
+KARTA = "9860 1766 1098 3023"
+OBUNA_NARXI = 39000
+BEPUL_OY = 6
