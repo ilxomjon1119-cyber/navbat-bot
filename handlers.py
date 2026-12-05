@@ -54,6 +54,11 @@ async def reg_location(m: Message, state: FSMContext):
     txt = f"✅ Ro'yxatdan o'tdingiz!\n\n👤 {data['name']}\n📍 Hudud: {region}\n\n📍 Yaqin hamkorlar:\n"
     for p in yaqinlar: txt += f"👨‍💼 {p['name']} (№{p['code']}) - {p['km']} km - {p['price']}\n"
     await m.answer(txt, reply_markup=ReplyKeyboardRemove()); await state.clear()
+        await m.answer("Kerakli bo'limni tanlang:", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📅 Navbatga yozilish", callback_data="menu_book")],
+        [InlineKeyboardButton(text="👤 Shaxsiy kabinet", callback_data="menu_cabinet")],
+        [InlineKeyboardButton(text="⬅️ Orqaga", callback_data="back_main")],
+    ]))
 
 @router.callback_query(F.data == "menu_book")
 async def menu_book(c: CallbackQuery, state: FSMContext):
