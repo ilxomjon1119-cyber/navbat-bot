@@ -368,3 +368,23 @@ async def reject_book(c: CallbackQuery, bot: Bot):
     await c.message.edit_text(f"❌ Navbatni rad etdingiz.\n\n👤 {b['user_name']}\n📅 {b['date']} 🕐 {b['time']}")
     await bot.send_message(b["user_id"], f"😔 Afsus, usta navbatingizni rad etdi.\n\n📅 {b['date']} 🕐 {b['time']}\nBoshqa vaqt yoki boshqa ustani tanlang.")
     await c.answer()
+# ---- RAQAM ORQALI USTA TOPISH ----
+@router.callback_query(F.data == "find_code")
+async def find_code(c: CallbackQuery, state: FSMContext):
+    await c.message.edit_text("🔢 Ustaning shaxsiy raqamini yozing:\nMasalan: 001 yoki 002")
+    await state.set_state(FindMaster.code); await c.answer()
+
+@router.message(FindMaster.code)
+async def find_by_code(m: Message, state: FSMContext):
+    code = m.text.strip()
+    # Raqamni 3 xonali qilamiz: 1 -> 001, 12 -> 012
+    if code.isdigit():
+        code = f"{int(code):03d}"
+    usta = get_partner_by_code(code)
+    if not usta or usta["status"] != "tasdiqlangan":
+        await m.answer(f"😔 {code} raqamli usta topilmadi.\nQayta yozing:"); return
+    await m.answer(f"✅ Topildi!\n\n🔢 №{usta['code']} - {usta['name']}\n💰 {usta['price']}\n🕐 {usta['work_start']} - {usta['work_end']}", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Shu ustaga yozilish", callback_data=f"master_{usta['code']}")],
+        [InlineKeyboardButton(text="⬅️ Orqaga", callback_data="menu_book")],
+    ]))
+    await state.clear()
