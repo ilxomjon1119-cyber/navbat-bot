@@ -2,7 +2,7 @@ import json, os
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
-TOKEN = os.environ["BOT_TOKEN"]
+TOKEN = os.environ.get("BOT_TOKEN") or os.environ["TELEGRAM_BOT_TOKEN"]
 with open("movies.json", encoding="utf-8") as f:
     MOVIES = json.load(f)  # {"101": {"title": "...", "file_id": "..."}}
 
