@@ -29,7 +29,7 @@ threading.Thread(
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "Salom! 🎬 Kino Topga xush kelibsiz.\n"
-        "Kinoning kodini yozing, masalan: 101"
+        "Kinoning kodini yozing."
     )
 
 
